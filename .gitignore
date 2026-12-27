@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Framework Outputs
+dist/
+build/
+.next/
+.vercel/
+.turbo/
+out/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Testing, Coverage & Local Benchmarks
+coverage/
+bench/results/*.local.json
+*.log
+npm-debug.log*
+
+# Models & Runtime Cache
+models/*.onnx
+.cache/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
