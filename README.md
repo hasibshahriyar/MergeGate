@@ -1,6 +1,8 @@
 # MergeGate
 
-> **Status: v1.0 Complete — All 7 Phases Implemented, 36-PR `B1`–`B6` Eval Suite & Hard GitHub Actions CI Gate Active (Private until Live Vercel URL Verified).**
+> **Status: v1.0 Live in Production — CI Green, 36-PR `B1`–`B6` Hard Eval Gate Passed & Live Vercel Fluid Compute Deployment Verified.**
+>
+> **Live Console & 1-Click Sandbox URL:** https://mergegate-one.vercel.app (Vercel Fluid Compute `iad1`)
 >
 > **Companion System:** Routes LLM reasoning calls natively through [CacheRoute](https://github.com/hasibshahriyar/CacheRoute) (`https://cacheroute-gateway.vercel.app`) for L1 Redis exact caching, L2 `pgvector` semantic caching, and atomic multi-provider failover.
 
