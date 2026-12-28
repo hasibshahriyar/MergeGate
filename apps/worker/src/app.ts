@@ -25,10 +25,26 @@ import {
 import type { InMemoryCiTelemetrySource } from '@mergegate/mcp-ci-telemetry';
 import type { InMemoryGitForensicsSource } from '@mergegate/mcp-git-forensics';
 import { FindingVerifierService } from '@mergegate/verifier';
+import {
+  VoiceDspAnalyzer,
+  listPreloadedVoiceSamplesForScenario,
+  type AsrTranscriberPort,
+} from '@mergegate/voice-dsp';
 import { SseEventBus, isPipelineRestingEvent } from './events/sse-event-bus.js';
-import { getSandboxScenarioById, listSandboxScenarioMetadata } from './sandbox/scenarios.js';
+import {
+  getSandboxScenarioById,
+  getSandboxScenarioBySha,
+  listSandboxScenarioMetadata,
+} from './sandbox/scenarios.js';
 import { verifyGitHubWebhookSignature } from './security/github-hmac.js';
 import { InMemorySlidingWindowRateLimiter, type RateLimiterPort } from './security/rate-limiter.js';
+import { parseMultipartFormData } from './voice/multipart-parser.js';
+import {
+  VoiceBargeInAbortedError,
+  VoiceRunNotFoundError,
+  VoiceValidationError,
+  VoiceWalkthroughService,
+} from './voice/voice-walkthrough-service.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -57,6 +73,8 @@ export interface WorkerAppDeps {
   findingVerifier?: FindingVerifierPort;
   rateLimiter?: RateLimiterPort;
   eventBus?: SseEventBus;
+  voiceDspAnalyzer?: VoiceDspAnalyzer;
+  asrTranscriber?: AsrTranscriberPort;
   webhookSecret: string;
   rateLimitMax?: number;
   rateLimitWindowMs?: number;
@@ -87,6 +105,18 @@ const SandboxRunBodySchema = z.object({
 const ApproveBodySchema = z.object({
   token: z.string().min(1).max(512),
   decision: z.enum(['approve', 'reject']),
+});
+
+const VoiceJsonBodySchema = z.object({
+  sampleId: z.string().min(1).max(80).optional(),
+  question: z.string().min(1).max(500).optional(),
+  audioBase64: z.string().min(1).max(3_000_000).optional(),
+  sessionId: z.string().min(1).max(80).optional(),
+  bargeIn: z.boolean().optional(),
+});
+
+const VoiceAbortBodySchema = z.object({
+  sessionId: z.string().min(1).max(80).optional(),
 });
 
 const PullRequestWebhookSchema = z.object({
@@ -165,6 +195,15 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
   const eventBus = deps.eventBus ?? new SseEventBus();
   const rateLimiter = deps.rateLimiter ?? new InMemorySlidingWindowRateLimiter();
   const findingVerifier = deps.findingVerifier ?? new FindingVerifierService();
+  const voiceService = new VoiceWalkthroughService({
+    runRepo: deps.runRepo,
+    findingRepo: deps.findingRepo,
+    checkpointRepo: deps.checkpointRepo,
+    spanRecorder: deps.spanRecorder,
+    llmGateway: deps.llmGateway,
+    dspAnalyzer: deps.voiceDspAnalyzer ?? new VoiceDspAnalyzer(),
+    asrTranscriber: deps.asrTranscriber,
+  });
   const rateLimitMax = deps.rateLimitMax ?? 60;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
   const benchmarksSummaryPath =
@@ -230,6 +269,15 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
       done(parseErr, undefined);
     }
   });
+
+  app.addContentTypeParser(
+    'multipart/form-data',
+    { parseAs: 'buffer', bodyLimit: 2 * 1024 * 1024 },
+    (req, body, done) => {
+      req.rawBody = Buffer.isBuffer(body) ? body : Buffer.from(body);
+      done(null, req.rawBody);
+    },
+  );
 
   app.addHook('onRequest', async (req, reply) => {
     for (const [key, value] of Object.entries(CORS_HEADERS)) {
@@ -801,6 +849,111 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
         startedAt: span.startedAt.toISOString(),
       })),
     });
+  });
+
+  app.get<{ Params: { runId: string } }>('/api/runs/:runId/voice/samples', async (req, reply) => {
+    const { runId } = req.params;
+    if (!UUID_RE.test(runId)) {
+      return sendError(reply, 404, 'RUN_NOT_FOUND', `Run ${runId} was not found.`, runId);
+    }
+    const run = await deps.runRepo.findById(runId);
+    if (!run) {
+      return sendError(reply, 404, 'RUN_NOT_FOUND', `Run ${runId} was not found.`, runId);
+    }
+    const scenario = getSandboxScenarioBySha(run.headSha);
+    return reply.code(200).send({
+      runId,
+      scenarioId: scenario?.id ?? null,
+      samples: listPreloadedVoiceSamplesForScenario(scenario?.id),
+    });
+  });
+
+  app.post<{ Params: { runId: string } }>('/api/runs/:runId/voice', async (req, reply) => {
+    const { runId } = req.params;
+    if (!UUID_RE.test(runId)) {
+      return sendError(reply, 404, 'RUN_NOT_FOUND', `Run ${runId} was not found.`, runId);
+    }
+
+    const contentType = getHeaderString(req, 'content-type') ?? '';
+    let voiceInput: {
+      audioBuffer?: Buffer;
+      sampleId?: string;
+      question?: string;
+      sessionId?: string;
+      bargeIn?: boolean;
+    };
+
+    if (contentType.toLowerCase().includes('multipart/form-data')) {
+      try {
+        const parsedForm = parseMultipartFormData(req.rawBody ?? Buffer.alloc(0), contentType);
+        const audioFile = parsedForm.files.audio ?? parsedForm.files.file;
+        voiceInput = {
+          audioBuffer: audioFile?.data,
+          sampleId: parsedForm.fields.sampleId || undefined,
+          question: parsedForm.fields.question || undefined,
+          sessionId: parsedForm.fields.sessionId || undefined,
+          bargeIn: parsedForm.fields.bargeIn === 'true',
+        };
+      } catch (err: unknown) {
+        return sendError(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          err instanceof Error ? err.message : 'Invalid multipart/form-data payload.',
+          runId,
+        );
+      }
+    } else {
+      const parsedBody = VoiceJsonBodySchema.safeParse(req.body ?? {});
+      if (!parsedBody.success) {
+        return sendError(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          parsedBody.error.issues[0]?.message ?? 'Invalid voice walkthrough payload.',
+          runId,
+        );
+      }
+      voiceInput = {
+        audioBuffer: parsedBody.data.audioBase64
+          ? Buffer.from(parsedBody.data.audioBase64, 'base64')
+          : undefined,
+        sampleId: parsedBody.data.sampleId,
+        question: parsedBody.data.question,
+        sessionId: parsedBody.data.sessionId,
+        bargeIn: parsedBody.data.bargeIn,
+      };
+    }
+
+    try {
+      const result = await voiceService.handleWalkthrough(runId, voiceInput);
+      reply.header('x-mergegate-run-id', result.runId);
+      reply.header('x-mergegate-state', result.state);
+      reply.header('x-cacheroute-cache', result.cacheRouteCache);
+      return reply.code(200).send(result);
+    } catch (err: unknown) {
+      if (err instanceof VoiceRunNotFoundError) {
+        return sendError(reply, 404, 'RUN_NOT_FOUND', err.message, runId);
+      }
+      if (err instanceof VoiceValidationError) {
+        return sendError(reply, 400, 'VALIDATION_ERROR', err.message, runId);
+      }
+      if (err instanceof VoiceBargeInAbortedError) {
+        return sendError(reply, 499, 'VOICE_BARGE_IN_ABORTED', err.message, runId);
+      }
+      throw err;
+    }
+  });
+
+  app.post<{ Params: { runId: string } }>('/api/runs/:runId/voice/abort', async (req, reply) => {
+    const { runId } = req.params;
+    if (!UUID_RE.test(runId)) {
+      return sendError(reply, 404, 'RUN_NOT_FOUND', `Run ${runId} was not found.`, runId);
+    }
+    const parsedBody = VoiceAbortBodySchema.safeParse(req.body ?? {});
+    const sessionId = parsedBody.success ? (parsedBody.data.sessionId ?? 'default') : 'default';
+    const aborted = voiceService.abortSession(runId, sessionId);
+    return reply.code(200).send({ runId, sessionId, aborted });
   });
 
   app.get('/api/benchmarks/summary', async (_req, reply) => {

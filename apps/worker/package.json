@@ -23,6 +23,7 @@
     "@mergegate/mcp-ci-telemetry": "*",
     "@mergegate/mcp-git-forensics": "*",
     "@mergegate/verifier": "*",
+    "@mergegate/voice-dsp": "*",
     "drizzle-orm": "^0.40.0",
     "fastify": "^5.2.1",
     "ioredis": "^5.5.0",

@@ -511,6 +511,10 @@ export function getSandboxScenarioById(id: string): SandboxScenario | undefined 
   return SCENARIO_BY_ID.get(id);
 }
 
+export function getSandboxScenarioBySha(headSha: string): SandboxScenario | undefined {
+  return SCENARIO_BY_SHA.get(headSha);
+}
+
 export function listSandboxScenarioMetadata(): SandboxScenarioMetadata[] {
   return SANDBOX_SCENARIOS.map((scenario) => ({
     id: scenario.id,
@@ -560,6 +564,47 @@ export class SandboxAwareLlmGateway implements LlmGatewayPort {
     }
 
     const userContent = request.messages.find((m) => m.role === 'user')?.content ?? '';
+
+    if (request.responseFormat === 'text') {
+      const shaMatch = /headSha:\s*([0-9a-f]{7,64})/i.exec(userContent);
+      const matchedScenario = shaMatch?.[1] ? SCENARIO_BY_SHA.get(shaMatch[1]) : undefined;
+      const decisionMatch = /gateDecision:\s*([A-Z]+)/i.exec(userContent);
+      const questionMatch = /question:\s*(.+)$/im.exec(userContent);
+      const findingsMatch =
+        /verifiedFindings:\s*([\s\S]*?)(?:\n\nstagedPatch:|\n\nquestion:)/i.exec(userContent);
+      const hasPatch = /stagedPatch:\s*available/i.test(userContent);
+      const gateDecision = decisionMatch?.[1] ?? matchedScenario?.expectedDecision ?? 'PASS';
+      const question = questionMatch?.[1]?.trim() ?? 'this PR';
+      const findingsText = findingsMatch?.[1]?.trim() ?? '';
+
+      let content: string;
+      if (gateDecision === 'PASS' || findingsText === 'none') {
+        content = `MergeGate marked this run as ${gateDecision} with zero verified CRITICAL, HIGH, or MEDIUM defects. Style and formatting nitpicks are excluded at the schema layer, so no staged fix patch is required to answer "${question}".`;
+      } else {
+        const primaryFinding =
+          findingsText.split('\n').find((line) => line.trim().length > 0) ??
+          (matchedScenario?.fallbackFindings[0]
+            ? `${matchedScenario.fallbackFindings[0].severity} ${matchedScenario.fallbackFindings[0].category} in ${matchedScenario.fallbackFindings[0].filePath}:${matchedScenario.fallbackFindings[0].startLine}-${matchedScenario.fallbackFindings[0].endLine} — ${matchedScenario.fallbackFindings[0].explanation}`
+            : 'Verified defect detected in pinned diff.');
+        const patchSentence = hasPatch
+          ? ' A verified unified-diff fix patch is staged behind the single-use HMAC human approval gate.'
+          : ' No automatic patch is staged for this finding.';
+        content = `Based on the verified findings for "${question}", gate decision is ${gateDecision}. Primary evidence: ${primaryFinding.replace(/^- /, '')}.${patchSentence}`;
+      }
+
+      const promptTokens = Math.max(80, Math.round(userContent.length / 4));
+      const completionTokens = Math.max(24, Math.round(content.length / 4));
+      return {
+        content,
+        provider: 'cacheroute-sandbox',
+        cacheTier: 'HIT-SEMANTIC',
+        latencyMs: 22,
+        promptTokens,
+        completionTokens,
+        totalTokens: promptTokens + completionTokens,
+      };
+    }
+
     const shaMatch = /headSha:\s*([0-9a-f]{7,64})/i.exec(userContent);
     const matchedScenario = shaMatch?.[1] ? SCENARIO_BY_SHA.get(shaMatch[1]) : undefined;
     const findings = matchedScenario?.fallbackFindings ?? [];

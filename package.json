@@ -12,8 +12,8 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/worker run build",
-    "typecheck": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm run typecheck --workspaces --if-present",
+    "build": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build",
+    "typecheck": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm run typecheck --workspaces --if-present",
     "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\"",
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\"",
     "test:unit": "npm run test:unit --workspaces --if-present",

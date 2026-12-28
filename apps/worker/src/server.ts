@@ -25,6 +25,7 @@ import {
   InMemoryGitForensicsSource,
   createGitForensicsMcpServer,
 } from '@mergegate/mcp-git-forensics';
+import { GroqWhisperClient, SileroVadDetector, VoiceDspAnalyzer } from '@mergegate/voice-dsp';
 import { buildWorkerApp } from './app.js';
 import { SandboxAwareLlmGateway, seedSandboxScenarios } from './sandbox/scenarios.js';
 import {
@@ -110,6 +111,18 @@ async function main(): Promise<void> {
       : undefined;
   const llmGateway = new SandboxAwareLlmGateway(liveCacheRoute);
 
+  const onnxVadSession = await SileroVadDetector.tryLoadOnnxSession(
+    process.env.SILERO_VAD_MODEL_PATH,
+  );
+  const voiceDspAnalyzer = new VoiceDspAnalyzer(
+    new SileroVadDetector({ onnxSession: onnxVadSession }),
+  );
+  const groqApiKey = process.env.GROQ_API_KEY;
+  const asrTranscriber =
+    groqApiKey && groqApiKey.trim().length > 0
+      ? new GroqWhisperClient({ apiKey: groqApiKey })
+      : undefined;
+
   const { app, waitForAllRuns } = buildWorkerApp({
     db: database.db,
     runRepo: new PostgresRunRepository(database.db),
@@ -123,6 +136,8 @@ async function main(): Promise<void> {
     ciSource,
     llmGateway,
     rateLimiter,
+    voiceDspAnalyzer,
+    asrTranscriber,
     webhookSecret,
     healthCheck: async () => ({
       postgres: (await database.ping()) ? 'ok' : 'error',
