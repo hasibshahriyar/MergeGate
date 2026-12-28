@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mergegate
+          POSTGRES_PASSWORD: mergegate
+          POSTGRES_DB: mergegate
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mergegate -d mergegate"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Lint & format check
+        run: npm run lint
+
+      - name: Run PostgreSQL 17 migrations
+        env:
+          DATABASE_URL: postgresql://mergegate:mergegate@localhost:5432/mergegate
+        run: npm run db:migrate
+
+      - name: Run unit & integration tests
+        run: npm run test:unit
+
+      - name: Run 36-PR B1-B6 eval suite (Hard CI Gate)
+        env:
+          DATABASE_URL: postgresql://mergegate:mergegate@localhost:5432/mergegate
+          REDIS_URL: redis://localhost:6379
+        run: npm run eval:bench

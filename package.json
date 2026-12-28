@@ -13,11 +13,14 @@
   ],
   "scripts": {
     "dev": "npm --workspace @mergegate/web run dev",
-    "build": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build && npm --workspace @mergegate/web run build",
-    "typecheck": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build && npm run typecheck --workspaces --if-present",
-    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\"",
-    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\"",
+    "build:packages": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build",
+    "build": "npm run build:packages && npm --workspace @mergegate/web run build",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present && tsc -p bench/tsconfig.json --noEmit",
+    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\" \"bench/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\" \"bench/**/*.ts\"",
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\" \"bench/**/*.ts\"",
     "test:unit": "npm run test:unit --workspaces --if-present",
+    "eval:bench": "tsx bench/run-evals.ts",
+    "bench:k6": "docker run --rm -i --network host grafana/k6 run - < bench/k6/b6-webhook-burst.js",
     "db:migrate": "npm --workspace @mergegate/core run db:migrate"
   },
   "devDependencies": {

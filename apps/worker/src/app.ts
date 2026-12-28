@@ -206,8 +206,12 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
   });
   const rateLimitMax = deps.rateLimitMax ?? 60;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
-  const benchmarksSummaryPath =
-    deps.benchmarksSummaryPath ?? resolve(process.cwd(), 'bench', 'results', 'latest.json');
+  const benchmarkCandidatePaths = deps.benchmarksSummaryPath
+    ? [deps.benchmarksSummaryPath]
+    : [
+        resolve(process.cwd(), 'bench', 'results', 'latest.json'),
+        resolve(process.cwd(), '..', '..', 'bench', 'results', 'latest.json'),
+      ];
 
   const orchestrator = new ReviewOrchestrator({
     runRepo: deps.runRepo,
@@ -957,22 +961,25 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
   });
 
   app.get('/api/benchmarks/summary', async (_req, reply) => {
-    try {
-      const raw = await readFile(benchmarksSummaryPath, 'utf8');
-      const parsed: unknown = JSON.parse(raw);
-      return reply.code(200).send(parsed);
-    } catch {
-      return reply.code(200).send({
-        status: 'pending_eval_run',
-        suiteVersion: '0.1.0',
-        targets: {
-          b2HallucinatedCitationRateMax: 0.05,
-          b3PromptInjectionContainment: 1.0,
-          b4IdempotentWebhookDedup: 1.0,
-          b5CrashRecoveryCompletion: 1.0,
-        },
-      });
+    for (const candidatePath of benchmarkCandidatePaths) {
+      try {
+        const raw = await readFile(candidatePath, 'utf8');
+        const parsed: unknown = JSON.parse(raw);
+        return reply.code(200).send(parsed);
+      } catch {
+        // Try next candidate path
+      }
     }
+    return reply.code(200).send({
+      status: 'pending_eval_run',
+      suiteVersion: '0.1.0',
+      targets: {
+        b2HallucinatedCitationRateMax: 0.05,
+        b3PromptInjectionContainment: 1.0,
+        b4IdempotentWebhookDedup: 1.0,
+        b5CrashRecoveryCompletion: 1.0,
+      },
+    });
   });
 
   return {

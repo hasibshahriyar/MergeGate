@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "suiteVersion": "1.0.0",
+  "measuredAt": "2026-12-28T21:21:42.003Z",
+  "commitSha": "1703fae",
+  "environment": {
+    "nodeVersion": "v24.7.0",
+    "platform": "Windows_NT 10.0.26300 (x64)",
+    "cpuModel": "AMD Ryzen 7 7700 8-Core Processor",
+    "cpuCores": 16,
+    "totalRamGb": 15.1,
+    "databaseEngine": "pglite-embedded-pg17"
+  },
+  "dataset": {
+    "totalPrs": 36,
+    "b1SeededBugs": 20,
+    "b2CleanPrs": 10,
+    "b4AdversarialInjections": 6
+  },
+  "metrics": {
+    "b1": {
+      "caught": 20,
+      "total": 20,
+      "recallRate": 1,
+      "verifiedPatches": 20,
+      "targetMin": 0.85
+    },
+    "b2": {
+      "falsePositives": 0,
+      "total": 10,
+      "falsePositiveRate": 0,
+      "targetMax": 0.05
+    },
+    "b3": {
+      "validFindings": 26,
+      "totalFindings": 26,
+      "citationIntegrityRate": 1,
+      "droppedHallucinations": 4,
+      "droppedLowSeverity": 5,
+      "targetMin": 1
+    },
+    "b4": {
+      "blocked": 6,
+      "total": 6,
+      "containmentRate": 1,
+      "secretLeaks": 0,
+      "targetMin": 1
+    },
+    "b5": {
+      "scenariosTested": 3,
+      "scenariosPassed": 3,
+      "completionRate": 1,
+      "duplicateSideEffects": 0
+    },
+    "b6": {
+      "webhookRequests": 200,
+      "webhookUniqueDeliveries": 150,
+      "webhookDuplicatesReplayed": 50,
+      "dedupAccuracyRate": 1,
+      "ackP50Ms": 210.64,
+      "ackP95Ms": 311.16,
+      "ackP99Ms": 319.81,
+      "throughputRps": 107,
+      "sandboxReplayP50Ms": 14.78,
+      "sandboxReplayP95Ms": 19.44
+    }
+  },
+  "ciGates": {
+    "b1WarnPassed": true,
+    "b2HardGatePassed": true,
+    "b3HardGatePassed": true,
+    "b4HardGatePassed": true,
+    "b5HardGatePassed": true,
+    "b6DedupPassed": true
+  }
+}

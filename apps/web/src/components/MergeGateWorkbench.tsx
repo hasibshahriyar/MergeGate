@@ -1,17 +1,19 @@
 'use client';
 
-import { Activity, FileDiff, ShieldCheck } from 'lucide-react';
+import { Activity, BarChart3, FileDiff, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ApiOtelSpan,
   ApiRunDetail,
   ApproveResponse,
+  BenchmarkSummaryDto,
   HealthResponse,
   ReviewState,
   SandboxScenarioMeta,
   SseEventEntry,
 } from '@/lib/types';
 import { ApprovalGatePanel } from './ApprovalGatePanel';
+import { BenchmarkPanel } from './BenchmarkPanel';
 import { ConsoleHeader } from './ConsoleHeader';
 import { FindingsPanel } from './FindingsPanel';
 import { PipelineStageBar } from './PipelineStageBar';
@@ -19,7 +21,7 @@ import { ScenarioRail } from './ScenarioRail';
 import { SpanWaterfallPanel } from './SpanWaterfallPanel';
 import { VoiceWalkthroughDrawer } from './VoiceWalkthroughDrawer';
 
-type ConsoleTab = 'findings' | 'patch' | 'spans';
+type ConsoleTab = 'findings' | 'patch' | 'spans' | 'benchmarks';
 
 const SSE_EVENT_TYPES = [
   'run.state',
@@ -44,6 +46,7 @@ export function MergeGateWorkbench() {
   const [sseEvents, setSseEvents] = useState<SseEventEntry[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTab, setActiveTab] = useState<ConsoleTab>('findings');
+  const [benchmarks, setBenchmarks] = useState<BenchmarkSummaryDto | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
 
@@ -175,11 +178,18 @@ export function MergeGateWorkbench() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([fetch('/api/health'), fetch('/api/sandbox/scenarios')])
-      .then(async ([healthRes, scenariosRes]) => {
+    Promise.all([
+      fetch('/api/health'),
+      fetch('/api/sandbox/scenarios'),
+      fetch('/api/benchmarks/summary'),
+    ])
+      .then(async ([healthRes, scenariosRes, benchRes]) => {
         if (!mounted) return;
         if (healthRes.ok) {
           setHealth((await healthRes.json()) as HealthResponse);
+        }
+        if (benchRes.ok) {
+          setBenchmarks((await benchRes.json()) as BenchmarkSummaryDto);
         }
         if (scenariosRes.ok) {
           const json = (await scenariosRes.json()) as { scenarios: SandboxScenarioMeta[] };
@@ -231,6 +241,12 @@ export function MergeGateWorkbench() {
       label: 'OTel Span Waterfall',
       count: spans.length,
       icon: Activity,
+    },
+    {
+      id: 'benchmarks',
+      label: 'B1–B6 Eval Suite',
+      count: benchmarks?.dataset?.totalPrs ?? 36,
+      icon: BarChart3,
     },
   ];
 
@@ -326,8 +342,10 @@ export function MergeGateWorkbench() {
             />
           ) : activeTab === 'patch' ? (
             <ApprovalGatePanel runDetail={runDetail} onApproved={handleApproved} />
-          ) : (
+          ) : activeTab === 'spans' ? (
             <SpanWaterfallPanel spans={spans} />
+          ) : (
+            <BenchmarkPanel summary={benchmarks} />
           )}
         </div>
       </main>

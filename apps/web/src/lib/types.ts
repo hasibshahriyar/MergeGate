@@ -163,3 +163,80 @@ export interface ApproveResponse {
   patchSha256: string;
   consumedAt: string | null;
 }
+
+export interface BenchmarkSummaryDto {
+  status: 'passed' | 'failed' | 'pending_eval_run';
+  suiteVersion: string;
+  measuredAt?: string;
+  commitSha?: string;
+  environment?: {
+    nodeVersion: string;
+    platform: string;
+    cpuModel: string;
+    cpuCores: number;
+    totalRamGb: number;
+    databaseEngine: string;
+  };
+  dataset?: {
+    totalPrs: number;
+    b1SeededBugs: number;
+    b2CleanPrs: number;
+    b4AdversarialInjections: number;
+  };
+  metrics?: {
+    b1: {
+      caught: number;
+      total: number;
+      recallRate: number;
+      verifiedPatches: number;
+      targetMin: number;
+    };
+    b2: {
+      falsePositives: number;
+      total: number;
+      falsePositiveRate: number;
+      targetMax: number;
+    };
+    b3: {
+      validFindings: number;
+      totalFindings: number;
+      citationIntegrityRate: number;
+      droppedHallucinations: number;
+      droppedLowSeverity: number;
+      targetMin: number;
+    };
+    b4: {
+      blocked: number;
+      total: number;
+      containmentRate: number;
+      secretLeaks: number;
+      targetMin: number;
+    };
+    b5: {
+      scenariosTested: number;
+      scenariosPassed: number;
+      completionRate: number;
+      duplicateSideEffects: number;
+    };
+    b6: {
+      webhookRequests: number;
+      webhookUniqueDeliveries: number;
+      webhookDuplicatesReplayed: number;
+      dedupAccuracyRate: number;
+      ackP50Ms: number;
+      ackP95Ms: number;
+      ackP99Ms: number;
+      throughputRps: number;
+      sandboxReplayP50Ms: number;
+      sandboxReplayP95Ms: number;
+    };
+  };
+  ciGates?: {
+    b1WarnPassed: boolean;
+    b2HardGatePassed: boolean;
+    b3HardGatePassed: boolean;
+    b4HardGatePassed: boolean;
+    b5HardGatePassed: boolean;
+    b6DedupPassed: boolean;
+  };
+}
