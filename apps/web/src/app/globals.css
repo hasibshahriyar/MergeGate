@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #09090b;
+  --bg-panel: #111115;
+  --bg-elevated: #18181f;
+  --bg-subtle: rgba(255, 255, 255, 0.03);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+  --accent: #f97316;
+  --accent-soft: rgba(249, 115, 22, 0.12);
+  --accent-border: rgba(249, 115, 22, 0.35);
+  --ok: #10b981;
+  --ok-soft: rgba(16, 185, 129, 0.12);
+  --ok-border: rgba(16, 185, 129, 0.32);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(245, 158, 11, 0.32);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.34);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.3);
+  --diff-add-bg: rgba(16, 185, 129, 0.11);
+  --diff-add-ink: #6ee7b7;
+  --diff-remove-bg: rgba(239, 68, 68, 0.11);
+  --diff-remove-ink: #fca5a5;
+  --diff-hunk-bg: rgba(56, 189, 248, 0.08);
+  --diff-hunk-ink: #7dd3fc;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #f6f7f9;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f1f3f5;
+  --bg-subtle: rgba(15, 23, 42, 0.025);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --ink-primary: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #6b7280;
+  --accent: #ea580c;
+  --accent-soft: rgba(234, 88, 12, 0.1);
+  --accent-border: rgba(234, 88, 12, 0.32);
+  --ok: #059669;
+  --ok-soft: rgba(5, 150, 105, 0.1);
+  --ok-border: rgba(5, 150, 105, 0.28);
+  --warn: #d97706;
+  --warn-soft: rgba(217, 119, 6, 0.1);
+  --warn-border: rgba(217, 119, 6, 0.3);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --danger-border: rgba(220, 38, 38, 0.28);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.09);
+  --info-border: rgba(2, 132, 199, 0.28);
+  --diff-add-bg: rgba(16, 185, 129, 0.12);
+  --diff-add-ink: #065f46;
+  --diff-remove-bg: rgba(239, 68, 68, 0.11);
+  --diff-remove-ink: #991b1b;
+  --diff-hunk-bg: rgba(2, 132, 199, 0.08);
+  --diff-hunk-ink: #075985;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.mg-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+}
+
+.mg-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.mg-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.mg-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mg-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

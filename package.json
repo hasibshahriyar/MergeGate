@@ -12,10 +12,11 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build",
-    "typecheck": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm run typecheck --workspaces --if-present",
-    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\"",
-    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.ts\" \"apps/*/tests/**/*.ts\"",
+    "dev": "npm --workspace @mergegate/web run dev",
+    "build": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build && npm --workspace @mergegate/web run build",
+    "typecheck": "npm --workspace @mergegate/core run build && npm --workspace @mergegate/mcp-git-forensics run build && npm --workspace @mergegate/mcp-ci-telemetry run build && npm --workspace @mergegate/verifier run build && npm --workspace @mergegate/voice-dsp run build && npm --workspace @mergegate/worker run build && npm run typecheck --workspaces --if-present",
+    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" \"apps/*/src/**/*.{ts,tsx}\" \"apps/*/tests/**/*.{ts,tsx}\"",
     "test:unit": "npm run test:unit --workspaces --if-present",
     "db:migrate": "npm --workspace @mergegate/core run db:migrate"
   },

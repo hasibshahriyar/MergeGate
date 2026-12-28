@@ -1,0 +1,40 @@
+{
+  "name": "@mergegate/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@mergegate/core": "*",
+    "@mergegate/mcp-ci-telemetry": "*",
+    "@mergegate/mcp-git-forensics": "*",
+    "@mergegate/verifier": "*",
+    "@mergegate/voice-dsp": "*",
+    "@mergegate/worker": "*",
+    "drizzle-orm": "^0.40.0",
+    "ioredis": "^5.5.0",
+    "lucide-react": "^0.475.0",
+    "next": "^15.2.4",
+    "pg": "^8.13.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@types/node": "^22.13.4",
+    "@types/pg": "^8.11.11",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

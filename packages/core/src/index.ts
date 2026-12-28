@@ -4,6 +4,7 @@ export * from './domain/ports.js';
 export * from './security/prompt-injection-sanitizer.js';
 export * from './diff/unified-diff-parser.js';
 export * from './db/schema.js';
+export * from './db/initial-sql.js';
 export * as schema from './db/schema.js';
 export * from './db/client.js';
 export * from './db/repositories/postgres-run-repository.js';

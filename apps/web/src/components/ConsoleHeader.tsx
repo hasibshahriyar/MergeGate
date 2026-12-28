@@ -1,0 +1,150 @@
+'use client';
+
+import { Mic, Moon, ShieldCheck, Sun } from 'lucide-react';
+import type { HealthResponse } from '@/lib/types';
+
+interface ConsoleHeaderProps {
+  health: HealthResponse | null;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
+  onOpenVoice: () => void;
+  voiceDisabled: boolean;
+}
+
+export function ConsoleHeader({
+  health,
+  theme,
+  onToggleTheme,
+  onOpenVoice,
+  voiceDisabled,
+}: ConsoleHeaderProps) {
+  const postgresOk = health?.components.postgres === 'ok';
+  const cacheRouteLive = health?.components.cacheroute === 'configured';
+
+  return (
+    <header
+      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      style={{
+        backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 86%, transparent)',
+        borderColor: 'var(--border-subtle)',
+      }}
+    >
+      <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-9 w-9 items-center justify-center rounded-lg border"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent-border)',
+              color: 'var(--accent)',
+            }}
+          >
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-semibold tracking-tight sm:text-base">MergeGate</h1>
+              <span
+                className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                Live Sandbox
+              </span>
+            </div>
+            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              Durable PR &amp; CI Verification Gate · Multi-Server MCP · HMAC Patch Gate
+            </p>
+          </div>
+        </div>
+
+        <div className="hidden items-center gap-2 xl:flex">
+          <span
+            className="rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            SLO Targets: B2 &le; 5% Noise · B3 100% Citations · B4 100% Injection Block · B5 100%
+            Recovery
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div
+            className="hidden items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] sm:flex"
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+            aria-label="System component readiness"
+          >
+            <span className="flex items-center gap-1.5">
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: postgresOk ? 'var(--ok)' : 'var(--warn)' }}
+              />
+              PG
+            </span>
+            <span style={{ color: 'var(--border-strong)' }}>|</span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: health?.components.redis === 'ok' ? 'var(--ok)' : 'var(--info)',
+                }}
+              />
+              {health?.components.redis === 'ok' ? 'Redis' : 'Local Lock'}
+            </span>
+            <span style={{ color: 'var(--border-strong)' }}>|</span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: cacheRouteLive ? 'var(--ok)' : 'var(--accent)' }}
+              />
+              {cacheRouteLive ? 'CacheRoute' : 'CR Sandbox'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenVoice}
+            disabled={voiceDisabled}
+            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-45"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent-border)',
+              color: 'var(--accent)',
+            }}
+          >
+            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Voice Walkthrough</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors hover:opacity-90 focus:outline-none focus:ring-2"
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

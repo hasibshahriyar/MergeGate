@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
@@ -9,6 +6,7 @@ import pg from 'pg';
 import pino from 'pino';
 import {
   CacheRouteClient,
+  INITIAL_MIGRATION_SQL,
   InMemoryLeaseLock,
   MultiServerMcpHost,
   PostgresApprovalGateService,
@@ -34,7 +32,6 @@ import {
 } from './security/rate-limiter.js';
 
 const logger = pino({ name: 'mergegate-worker' });
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 async function initDatabase(): Promise<{
   db: MergeGateDb;
@@ -61,12 +58,7 @@ async function initDatabase(): Promise<{
 
   logger.warn('DATABASE_URL not set; booting embedded PGlite database for local dev.');
   const client = new PGlite();
-  const migrationPath = resolve(
-    __dirname,
-    '../../../packages/core/src/db/migrations/0000_initial.sql',
-  );
-  const ddl = await readFile(migrationPath, 'utf8');
-  await client.exec(ddl);
+  await client.exec(INITIAL_MIGRATION_SQL);
   const db = drizzlePglite(client, { schema }) as unknown as MergeGateDb;
   return {
     db,
