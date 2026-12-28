@@ -52,6 +52,7 @@ export function MergeGateWorkbench() {
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const autoLaunchedRef = useRef(false);
+  const launchSeqRef = useRef(0);
 
   useEffect(() => {
     const saved = document.documentElement.getAttribute('data-theme');
@@ -69,24 +70,45 @@ export function MergeGateWorkbench() {
     }
   };
 
-  const refreshRunData = useCallback(async (runId: string) => {
-    const [detailRes, spansRes] = await Promise.all([
-      fetch(`/api/runs/${runId}`),
-      fetch(`/api/runs/${runId}/spans`),
-    ]);
-    if (detailRes.ok) {
-      const detail = (await detailRes.json()) as ApiRunDetail;
-      setRunDetail(detail);
-      setCurrentState(detail.run.state);
+  const refreshRunData = useCallback(async (runId: string, seq?: number) => {
+    const fetchOnce = async () => fetch(`/api/runs/${runId}`);
+    let detailRes = await fetchOnce();
+    if (detailRes.status === 404) {
+      await new Promise((r) => setTimeout(r, 250));
+      detailRes = await fetchOnce();
     }
-    if (spansRes.ok) {
-      const spanJson = (await spansRes.json()) as { spans: ApiOtelSpan[] };
-      setSpans(spanJson.spans);
+    if (seq !== undefined && seq !== launchSeqRef.current) return;
+
+    if (!detailRes.ok) {
+      setBootError(
+        `Unable to load run ${runId.slice(0, 8)} (HTTP ${detailRes.status}). Click Replay to run it again.`,
+      );
+      return;
+    }
+
+    const detail = (await detailRes.json()) as ApiRunDetail;
+    if (seq !== undefined && seq !== launchSeqRef.current) return;
+
+    setRunDetail(detail);
+    setCurrentState(detail.run.state);
+    if (Array.isArray(detail.spans)) {
+      setSpans(detail.spans);
+    } else {
+      const spansRes = await fetch(`/api/runs/${runId}/spans`).catch(() => null);
+      if (spansRes?.ok) {
+        const spanJson = (await spansRes.json()) as { spans: ApiOtelSpan[] };
+        if (seq === undefined || seq === launchSeqRef.current) {
+          setSpans(spanJson.spans);
+        }
+      }
     }
   }, []);
 
   const launchScenario = useCallback(
     async (scenarioId: string) => {
+      const seq = launchSeqRef.current + 1;
+      launchSeqRef.current = seq;
+
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
@@ -108,17 +130,23 @@ export function MergeGateWorkbench() {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ scenarioId }),
         });
+        if (seq !== launchSeqRef.current) return;
         if (!res.ok) {
           setIsStreaming(false);
           setBootError(`Failed to start scenario ${scenarioId} (HTTP ${res.status}).`);
           return;
         }
         const started = (await res.json()) as { runId: string; eventsUrl: string };
+        if (seq !== launchSeqRef.current) return;
 
         const es = new EventSource(started.eventsUrl);
         eventSourceRef.current = es;
 
         const handleEvent = (type: string) => (msg: MessageEvent<string>) => {
+          if (seq !== launchSeqRef.current) {
+            es.close();
+            return;
+          }
           let payload: Record<string, unknown> = {};
           try {
             payload = JSON.parse(msg.data) as Record<string, unknown>;
@@ -150,7 +178,7 @@ export function MergeGateWorkbench() {
               eventSourceRef.current = null;
             }
             setIsStreaming(false);
-            void refreshRunData(started.runId);
+            void refreshRunData(started.runId, seq);
           }
         };
 
@@ -159,18 +187,22 @@ export function MergeGateWorkbench() {
         }
 
         es.onerror = () => {
+          if (seq !== launchSeqRef.current) return;
           es.close();
           if (eventSourceRef.current === es) {
             eventSourceRef.current = null;
           }
           setIsStreaming(false);
-          void refreshRunData(started.runId);
+          void refreshRunData(started.runId, seq);
         };
       } catch (err: unknown) {
+        if (seq !== launchSeqRef.current) return;
         setIsStreaming(false);
         setBootError(err instanceof Error ? err.message : 'Unable to launch sandbox run.');
       } finally {
-        setLaunchingScenarioId(null);
+        if (seq === launchSeqRef.current) {
+          setLaunchingScenarioId(null);
+        }
       }
     },
     [refreshRunData],
@@ -353,6 +385,7 @@ export function MergeGateWorkbench() {
       <VoiceWalkthroughDrawer
         open={voiceOpen}
         runId={runDetail?.run.id ?? null}
+        initialSamples={runDetail?.voiceSamples}
         onClose={() => setVoiceOpen(false)}
         onSpanRecorded={() => {
           if (runDetail?.run.id) {

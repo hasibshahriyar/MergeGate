@@ -70,6 +70,7 @@ async function handleInProcessSse(request: Request, runId: string): Promise<Resp
 
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
 
   const stream = new ReadableStream<Uint8Array>({
@@ -77,6 +78,10 @@ async function handleInProcessSse(request: Request, runId: string): Promise<Resp
       const closeStream = () => {
         if (closed) return;
         closed = true;
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
         if (unsubscribe) {
           unsubscribe();
           unsubscribe = null;
@@ -90,7 +95,9 @@ async function handleInProcessSse(request: Request, runId: string): Promise<Resp
 
       const history = workerHandle.eventBus.getHistory(runId);
       let sawRestingEvent = false;
+      let lastSeq = 0;
       for (const frame of history) {
+        lastSeq = frame.seq;
         controller.enqueue(encoder.encode(formatSseFrame(frame.seq, frame.event)));
         if (isPipelineRestingEvent(frame.event)) {
           sawRestingEvent = true;
@@ -117,6 +124,7 @@ async function handleInProcessSse(request: Request, runId: string): Promise<Resp
 
       unsubscribe = workerHandle.eventBus.subscribe(runId, (frame) => {
         if (closed) return;
+        lastSeq = Math.max(lastSeq, frame.seq);
         try {
           controller.enqueue(encoder.encode(formatSseFrame(frame.seq, frame.event)));
         } catch {
@@ -128,10 +136,79 @@ async function handleInProcessSse(request: Request, runId: string): Promise<Resp
         }
       });
 
+      // Cross-instance fallback: poll shared Postgres so SSE finishes cleanly even if
+      // POST /api/sandbox/runs executed on another Fluid Compute instance.
+      const pollDeadlineMs = Date.now() + 45_000;
+      let lastPolledState = run.state;
+      let polling = false;
+      pollTimer = setInterval(() => {
+        if (closed || polling) return;
+        if (Date.now() > pollDeadlineMs) {
+          closeStream();
+          return;
+        }
+        polling = true;
+        runRepo
+          .findById(runId)
+          .then((latest) => {
+            if (closed || !latest) return;
+            if (latest.state !== lastPolledState) {
+              lastPolledState = latest.state;
+              lastSeq += 1;
+              controller.enqueue(
+                encoder.encode(
+                  formatSseFrame(lastSeq, {
+                    type: 'run.state',
+                    runId: latest.id,
+                    state: latest.state,
+                    stepKey: 'db_sync',
+                    timestamp: latest.updatedAt.toISOString(),
+                  }),
+                ),
+              );
+            }
+            if (RESTING_STATES.has(latest.state)) {
+              lastSeq += 1;
+              const finalEvent: PipelineEvent =
+                latest.state === 'AWAITING_APPROVAL'
+                  ? {
+                      type: 'run.awaiting_approval',
+                      runId: latest.id,
+                      gateDecision: latest.gateDecision ?? 'BLOCK',
+                      patchSha256: '',
+                      verifiedFindingsCount: 0,
+                    }
+                  : latest.state === 'FAILED_DLQ'
+                    ? {
+                        type: 'run.failed',
+                        runId: latest.id,
+                        state: 'FAILED_DLQ',
+                        reason: 'Run reached FAILED_DLQ.',
+                      }
+                    : {
+                        type: 'run.completed',
+                        runId: latest.id,
+                        gateDecision: latest.gateDecision ?? 'PASS',
+                        verifiedFindingsCount: 0,
+                      };
+              controller.enqueue(encoder.encode(formatSseFrame(lastSeq, finalEvent)));
+              closeStream();
+            }
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            polling = false;
+          });
+      }, 300);
+
       request.signal.addEventListener('abort', closeStream, { once: true });
     },
     cancel() {
       closed = true;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
       if (unsubscribe) {
         unsubscribe();
         unsubscribe = null;

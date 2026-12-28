@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ApiRunDetail, ApproveResponse } from '@/lib/types';
 import { parseUnifiedDiffForView } from '@/lib/view-helpers';
 
@@ -29,6 +29,14 @@ export function ApprovalGatePanel({ runDetail, onApproved }: ApprovalGatePanelPr
     message: string;
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const activeRunId = runDetail?.run.id ?? null;
+  useEffect(() => {
+    setRevealToken(false);
+    setLastConsumedToken(null);
+    setReplayFeedback(null);
+    setActionError(null);
+  }, [activeRunId]);
 
   const patch = runDetail?.stagedPatch ?? null;
   const diffLines = useMemo(() => (patch ? parseUnifiedDiffForView(patch) : []), [patch]);

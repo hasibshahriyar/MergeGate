@@ -29,10 +29,10 @@ export function ConsoleHeader({
         borderColor: 'var(--border-subtle)',
       }}
     >
-      <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap">
+        <div className="flex min-w-0 items-center gap-3">
           <div
-            className="flex h-9 w-9 items-center justify-center rounded-lg border"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
             style={{
               backgroundColor: 'var(--accent-soft)',
               borderColor: 'var(--accent-border)',
@@ -41,11 +41,13 @@ export function ConsoleHeader({
           >
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold tracking-tight sm:text-base">MergeGate</h1>
+              <h1 className="whitespace-nowrap text-sm font-semibold tracking-tight sm:text-base">
+                MergeGate
+              </h1>
               <span
-                className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+                className="shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--ink-secondary)',
@@ -54,29 +56,28 @@ export function ConsoleHeader({
                 Live Sandbox
               </span>
             </div>
-            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+            <p className="truncate text-xs" style={{ color: 'var(--ink-muted)' }}>
               Durable PR &amp; CI Verification Gate · Multi-Server MCP · HMAC Patch Gate
             </p>
           </div>
         </div>
 
-        <div className="hidden items-center gap-2 xl:flex">
+        <div className="hidden shrink-0 items-center gap-2 2xl:flex">
           <span
-            className="rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="whitespace-nowrap rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-subtle)',
               color: 'var(--ink-secondary)',
             }}
           >
-            SLO Targets: B2 &le; 5% Noise · B3 100% Citations · B4 100% Injection Block · B5 100%
-            Recovery
+            36-PR CI Gate · 100% Citations · 0% Noise
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div
-            className="hidden items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] sm:flex"
+            className="hidden items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] sm:flex"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-subtle)',
@@ -115,7 +116,7 @@ export function ConsoleHeader({
             type="button"
             onClick={onOpenVoice}
             disabled={voiceDisabled}
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-45"
             style={{
               backgroundColor: 'var(--accent-soft)',
               borderColor: 'var(--accent-border)',

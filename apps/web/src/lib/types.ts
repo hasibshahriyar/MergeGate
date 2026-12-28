@@ -102,6 +102,8 @@ export interface ApiRunDetail {
     durationMs: number;
     createdAt: string;
   }>;
+  spans?: ApiOtelSpan[];
+  voiceSamples?: PreloadedVoiceSampleDto[];
 }
 
 export interface ApiOtelSpan {

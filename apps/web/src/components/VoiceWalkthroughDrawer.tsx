@@ -8,6 +8,7 @@ import type { PreloadedVoiceSampleDto, VoiceWalkthroughResponse } from '@/lib/ty
 interface VoiceWalkthroughDrawerProps {
   open: boolean;
   runId: string | null;
+  initialSamples?: PreloadedVoiceSampleDto[];
   onClose: () => void;
   onSpanRecorded: () => void;
 }
@@ -15,6 +16,7 @@ interface VoiceWalkthroughDrawerProps {
 export function VoiceWalkthroughDrawer({
   open,
   runId,
+  initialSamples,
   onClose,
   onSpanRecorded,
 }: VoiceWalkthroughDrawerProps) {
@@ -33,6 +35,10 @@ export function VoiceWalkthroughDrawer({
 
   useEffect(() => {
     if (!open || !runId) return;
+    if (initialSamples && initialSamples.length > 0) {
+      setSamples(initialSamples);
+      return;
+    }
     let active = true;
     fetch(`/api/runs/${runId}/voice/samples`)
       .then((res) => (res.ok ? res.json() : null))
@@ -45,7 +51,33 @@ export function VoiceWalkthroughDrawer({
     return () => {
       active = false;
     };
-  }, [open, runId]);
+  }, [open, runId, initialSamples]);
+
+  useEffect(() => {
+    if (open) return;
+    if (micRef.current) {
+      micRef.current.cancel();
+      micRef.current = null;
+      setRecording(false);
+      setRmsLevel(0);
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (micRef.current) {
+        micRef.current.cancel();
+        micRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      abortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     setTurns([]);

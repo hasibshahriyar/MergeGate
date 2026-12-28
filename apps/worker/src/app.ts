@@ -548,7 +548,7 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
       return sendError(reply, 404, 'RUN_NOT_FOUND', `Run ${runId} was not found.`, runId);
     }
 
-    const [findings, checkpoints, gateRows] = await Promise.all([
+    const [findings, checkpoints, gateRows, spans] = await Promise.all([
       deps.findingRepo.listByRun(runId),
       deps.checkpointRepo.listSteps(runId),
       deps.db
@@ -563,7 +563,10 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
         .from(approvalGates)
         .where(eq(approvalGates.runId, runId))
         .limit(1),
+      deps.spanRecorder.listByRun(runId),
     ]);
+    const scenario = getSandboxScenarioBySha(run.headSha);
+    const voiceSamples = listPreloadedVoiceSamplesForScenario(scenario?.id);
 
     const verifyStep = checkpoints.find((c) => c.stepKey === 'verify_findings')?.payload as
       | {
@@ -647,6 +650,17 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
         durationMs: c.durationMs,
         createdAt: c.createdAt.toISOString(),
       })),
+      spans: spans.map((span) => ({
+        id: span.id,
+        spanId: span.spanId,
+        parentSpanId: span.parentSpanId ?? null,
+        name: span.name,
+        component: span.component,
+        durationMs: span.durationMs,
+        attributes: span.attributes,
+        startedAt: span.startedAt.toISOString(),
+      })),
+      voiceSamples,
     });
   });
 

@@ -60,8 +60,10 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
   let db: MergeGateDb;
   let pingPostgres: () => Promise<boolean>;
 
-  if (isRealSecret(process.env.DATABASE_URL)) {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (isRealSecret(databaseUrl)) {
+    const pool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    await pool.query(INITIAL_MIGRATION_SQL);
     db = drizzlePg(pool, { schema }) as unknown as MergeGateDb;
     pingPostgres = async () => {
       try {
@@ -79,9 +81,16 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
   }
 
   let redis: Redis | null = null;
-  if (isRealSecret(process.env.REDIS_URL)) {
-    redis = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: true });
-    await redis.connect();
+  const redisUrl = process.env.REDIS_URL || process.env.KV_URL;
+  if (isRealSecret(redisUrl)) {
+    const candidate = new Redis(redisUrl, { maxRetriesPerRequest: 2, lazyConnect: true });
+    try {
+      await candidate.connect();
+      redis = candidate;
+    } catch {
+      candidate.disconnect();
+      redis = null;
+    }
   }
 
   const leaseLock = redis ? new RedisLuaLeaseLock(redis) : new InMemoryLeaseLock();
