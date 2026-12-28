@@ -68,6 +68,7 @@ interface CiStackPayload {
 interface FileSlicePayload {
   path: string;
   content: string;
+  startLine?: number;
 }
 
 interface LlmReasonPayload {
@@ -483,7 +484,10 @@ export class ReviewOrchestrator {
             'mcp-git-forensics',
             async () => {
               ctx.mcpCallsUsed += 1;
-              const res = await this.deps.mcpHost.callTool<{ content?: string }>(
+              const res = await this.deps.mcpHost.callTool<{
+                content?: string;
+                startLine?: number;
+              }>(
                 'mcp-git-forensics',
                 'read_file_lines',
                 {
@@ -503,11 +507,20 @@ export class ReviewOrchestrator {
                 durationMs: res.durationMs,
                 cacheHit: false,
               });
-              return { path: file.newPath, content: res.output?.content ?? '' };
+              return {
+                path: file.newPath,
+                content: res.output?.content ?? '',
+                startLine: res.output?.startLine ?? 1,
+              };
             },
             (p) => ({ filePath: p.path }),
           );
-          fileSnapshots[sliceStep.payload.path] = sliceStep.payload.content;
+          const sliceStart = sliceStep.payload.startLine ?? 1;
+          const alignedContent =
+            sliceStart > 1
+              ? `${'\n'.repeat(sliceStart - 1)}${sliceStep.payload.content}`
+              : sliceStep.payload.content;
+          fileSnapshots[sliceStep.payload.path] = alignedContent;
           if (sliceStep.replayed) {
             ctx.mcpCallsUsed += 1;
           }

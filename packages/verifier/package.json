@@ -1,0 +1,31 @@
+{
+  "name": "@mergegate/verifier",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@mergegate/core": "*",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@mergegate/mcp-ci-telemetry": "*",
+    "@mergegate/mcp-git-forensics": "*",
+    "@types/node": "^22.13.4",
+    "drizzle-orm": "^0.40.0",
+    "vitest": "^3.0.7"
+  }
+}

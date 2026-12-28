@@ -12,8 +12,8 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm --workspace @mergegate/core run build && npm run build --workspaces --if-present",
+    "typecheck": "npm --workspace @mergegate/core run build && npm run typecheck --workspaces --if-present",
     "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\"",
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\"",
     "test:unit": "npm run test:unit --workspaces --if-present",
