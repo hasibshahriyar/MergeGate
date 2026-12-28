@@ -560,7 +560,15 @@ export class SandboxAwareLlmGateway implements LlmGatewayPort {
 
   public async complete(request: LlmCompletionRequest): Promise<LlmCompletionResponse> {
     if (this.liveGateway) {
-      return this.liveGateway.complete(request);
+      if (request.responseFormat === 'text') {
+        try {
+          return await this.liveGateway.complete(request);
+        } catch {
+          // Fall back to deterministic grounded synthesis on upstream timeout or 429/5xx.
+        }
+      } else {
+        return this.liveGateway.complete(request);
+      }
     }
 
     const userContent = request.messages.find((m) => m.role === 'user')?.content ?? '';

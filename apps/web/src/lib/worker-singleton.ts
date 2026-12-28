@@ -62,7 +62,15 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
 
   const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (isRealSecret(databaseUrl)) {
-    const pool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    const pool = new pg.Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 10_000,
+    });
+    pool.on('error', (err) => {
+      console.error('[mergegate] pg pool idle client error:', err.message);
+    });
     await pool.query(INITIAL_MIGRATION_SQL);
     db = drizzlePg(pool, { schema }) as unknown as MergeGateDb;
     pingPostgres = async () => {
@@ -83,7 +91,14 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
   let redis: Redis | null = null;
   const redisUrl = process.env.REDIS_URL || process.env.KV_URL;
   if (isRealSecret(redisUrl)) {
-    const candidate = new Redis(redisUrl, { maxRetriesPerRequest: 2, lazyConnect: true });
+    const candidate = new Redis(redisUrl, {
+      maxRetriesPerRequest: 2,
+      lazyConnect: true,
+      connectTimeout: 5_000,
+    });
+    candidate.on('error', (err) => {
+      console.warn('[mergegate] redis error:', err.message);
+    });
     try {
       await candidate.connect();
       redis = candidate;
