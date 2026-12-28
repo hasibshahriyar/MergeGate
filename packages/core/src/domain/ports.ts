@@ -1,8 +1,10 @@
 import type {
   ApprovalGateRecord,
+  CandidateFinding,
   CheckpointRecord,
   GateDecision,
   OtelSpanInput,
+  ParsedDiffFile,
   ReviewRunRecord,
   ReviewState,
   RunMode,
@@ -135,4 +137,31 @@ export interface SpanRecorderPort {
 export interface FindingRepositoryPort {
   saveVerifiedFindings(runId: string, findings: VerifiedFinding[]): Promise<VerifiedFinding[]>;
   listByRun(runId: string): Promise<VerifiedFinding[]>;
+}
+
+export interface StackFrameRef {
+  file: string;
+  line: number;
+  column?: number;
+  fn?: string;
+  inRepo: boolean;
+}
+
+export interface VerificationContext {
+  runId: string;
+  headSha: string;
+  diffFiles: ParsedDiffFile[];
+  fileSnapshots: Record<string, string>;
+  stackFrames?: StackFrameRef[];
+}
+
+export interface VerificationSummary {
+  verified: VerifiedFinding[];
+  droppedHallucinations: number;
+  droppedLowSeverity: number;
+  rejectedPatches: number;
+}
+
+export interface FindingVerifierPort {
+  verify(candidates: CandidateFinding[], context: VerificationContext): VerificationSummary;
 }
