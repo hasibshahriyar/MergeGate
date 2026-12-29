@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, BarChart3, FileDiff, ShieldCheck } from 'lucide-react';
+import { Activity, BarChart3, FileCode2, FileDiff, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ApiOtelSpan,
@@ -16,12 +16,15 @@ import { ApprovalGatePanel } from './ApprovalGatePanel';
 import { BenchmarkPanel } from './BenchmarkPanel';
 import { ConsoleHeader } from './ConsoleHeader';
 import { FindingsPanel } from './FindingsPanel';
+import { HowItWorksModal } from './HowItWorksModal';
 import { PipelineStageBar } from './PipelineStageBar';
+import { PrInputEvidencePanel } from './PrInputEvidencePanel';
+import { RunExplainerBanner } from './RunExplainerBanner';
 import { ScenarioRail } from './ScenarioRail';
 import { SpanWaterfallPanel } from './SpanWaterfallPanel';
 import { VoiceWalkthroughDrawer } from './VoiceWalkthroughDrawer';
 
-type ConsoleTab = 'findings' | 'patch' | 'spans' | 'benchmarks';
+type ConsoleTab = 'findings' | 'input' | 'patch' | 'spans' | 'benchmarks';
 
 const SSE_EVENT_TYPES = [
   'run.state',
@@ -47,6 +50,7 @@ export function MergeGateWorkbench() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTab, setActiveTab] = useState<ConsoleTab>('findings');
   const [benchmarks, setBenchmarks] = useState<BenchmarkSummaryDto | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
 
@@ -250,6 +254,11 @@ export function MergeGateWorkbench() {
     void refreshRunData(result.runId);
   };
 
+  const prInputEvidenceCount =
+    (runDetail?.prInput?.rawDiff ? 1 : 0) +
+    (runDetail?.prInput?.ciLogs ? 1 : 0) +
+    (runDetail?.prInput?.injectionFlags.length ? 1 : 0);
+
   const tabItems: ReadonlyArray<{
     id: ConsoleTab;
     label: string;
@@ -261,6 +270,12 @@ export function MergeGateWorkbench() {
       label: 'Verified Findings',
       count: runDetail?.findings.length ?? 0,
       icon: ShieldCheck,
+    },
+    {
+      id: 'input',
+      label: 'PR Input & Logs',
+      count: prInputEvidenceCount,
+      icon: FileCode2,
     },
     {
       id: 'patch',
@@ -288,6 +303,7 @@ export function MergeGateWorkbench() {
         health={health}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onOpenGuide={() => setGuideOpen(true)}
         onOpenVoice={() => setVoiceOpen(true)}
         voiceDisabled={!runDetail?.run.id}
       />
@@ -322,6 +338,14 @@ export function MergeGateWorkbench() {
             runDetail={runDetail}
             sseEvents={sseEvents}
             isStreaming={isStreaming}
+          />
+
+          <RunExplainerBanner
+            runDetail={runDetail}
+            isStreaming={isStreaming}
+            onInspectInput={() => setActiveTab('input')}
+            onInspectPatch={() => setActiveTab('patch')}
+            onOpenVoice={() => setVoiceOpen(true)}
           />
 
           <div
@@ -372,6 +396,13 @@ export function MergeGateWorkbench() {
               loading={isStreaming}
               onInspectPatch={() => setActiveTab('patch')}
             />
+          ) : activeTab === 'input' ? (
+            <PrInputEvidencePanel
+              runDetail={runDetail}
+              loading={isStreaming}
+              onInspectFindings={() => setActiveTab('findings')}
+              onInspectPatch={() => setActiveTab('patch')}
+            />
           ) : activeTab === 'patch' ? (
             <ApprovalGatePanel runDetail={runDetail} onApproved={handleApproved} />
           ) : activeTab === 'spans' ? (
@@ -381,6 +412,8 @@ export function MergeGateWorkbench() {
           )}
         </div>
       </main>
+
+      <HowItWorksModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       <VoiceWalkthroughDrawer
         open={voiceOpen}

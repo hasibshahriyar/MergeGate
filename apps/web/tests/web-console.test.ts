@@ -114,11 +114,17 @@ describe('@mergegate/web console & unified API bridge (Phase 6)', () => {
     expect(runRes.status).toBe(200);
     const detail = (await runRes.json()) as {
       run: { state: string; gateDecision: string };
-      findings: Array<{ verificationReceipt: { patchDryRun: string } }>;
+      prInput?: { rawDiff: string | null };
+      findings: Array<{
+        explanation?: string | null;
+        verificationReceipt: { patchDryRun: string };
+      }>;
       demoApprovalToken: string;
     };
     expect(detail.run.state).toBe('AWAITING_APPROVAL');
     expect(detail.run.gateDecision).toBe('BLOCK');
+    expect(detail.prInput?.rawDiff).toContain('handleStripeWebhook');
+    expect(detail.findings[0]?.explanation).toBeTruthy();
     expect(detail.findings[0]?.verificationReceipt.patchDryRun).toBe('PASSED');
     expect(detail.demoApprovalToken).toBeTruthy();
 

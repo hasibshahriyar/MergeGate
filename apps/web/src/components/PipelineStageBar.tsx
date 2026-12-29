@@ -11,14 +11,45 @@ interface PipelineStageBarProps {
   isStreaming: boolean;
 }
 
-const ORDERED_STAGES: ReadonlyArray<{ key: ReviewState; label: string }> = [
-  { key: 'INGESTED', label: 'Ingested' },
-  { key: 'LOCKED', label: 'Fenced Lock' },
-  { key: 'TRIAGED', label: 'Triage' },
-  { key: 'MCP_INVESTIGATING', label: 'MCP Tools' },
-  { key: 'VERIFYING', label: 'Verifier' },
-  { key: 'AWAITING_APPROVAL', label: 'HMAC Gate' },
-  { key: 'COMPLETED', label: 'Complete' },
+const ORDERED_STAGES: ReadonlyArray<{ key: ReviewState; label: string; description: string }> = [
+  {
+    key: 'INGESTED',
+    label: 'Ingested',
+    description: 'Webhook or sandbox PR received, HMAC-verified, and deduplicated.',
+  },
+  {
+    key: 'LOCKED',
+    label: 'Fenced Lock',
+    description:
+      'Atomic Redis Lua lock acquired with a monotonic fencing token to stop duplicates.',
+  },
+  {
+    key: 'TRIAGED',
+    label: 'Triage',
+    description:
+      'Unified diff parsed and untrusted text scanned/fenced for prompt-injection attacks.',
+  },
+  {
+    key: 'MCP_INVESTIGATING',
+    label: 'MCP Tools',
+    description:
+      'mcp-git-forensics reads pinned file lines and mcp-ci-telemetry parses failed CI logs.',
+  },
+  {
+    key: 'VERIFYING',
+    label: 'Verifier',
+    description: '5-Gate verifier checks SHA, file path, line bounds, overlap, and patch dry-run.',
+  },
+  {
+    key: 'AWAITING_APPROVAL',
+    label: 'HMAC Gate',
+    description: 'Staged fix patch awaits single-use human approval (replays return HTTP 409).',
+  },
+  {
+    key: 'COMPLETED',
+    label: 'Complete',
+    description: 'Run finished durably in Postgres with full OpenTelemetry span trace.',
+  },
 ];
 
 function getStageProgressIndex(state: ReviewState | null): number {
@@ -86,8 +117,9 @@ export function PipelineStageBar({
 
           {run ? (
             <span
-              className="font-mono text-[11px] tabular-nums"
+              className="cursor-help font-mono text-[11px] tabular-nums"
               style={{ color: 'var(--ink-muted)' }}
+              title="Pinned Git commit SHA and monotonic Redis fencing token that prevents stale workers from overwriting newer state."
             >
               sha:{run.headSha.slice(0, 7)} · fence:{run.fencingToken}
             </span>
@@ -98,21 +130,23 @@ export function PipelineStageBar({
           {summary ? (
             <>
               <span
-                className="rounded border px-2 py-0.5"
+                className="cursor-help rounded border px-2 py-0.5"
                 style={{
                   backgroundColor: 'var(--info-soft)',
                   borderColor: 'var(--info-border)',
                   color: 'var(--info)',
                 }}
+                title="CacheRoute AI Gateway cache tier used for this run (L1 exact hit, L2 semantic hit, or sandbox fallback)."
               >
                 CR: {summary.cacheRouteCache}
               </span>
               <span
-                className="rounded border px-2 py-0.5"
+                className="cursor-help rounded border px-2 py-0.5"
                 style={{
                   borderColor: 'var(--border-subtle)',
                   color: 'var(--ink-secondary)',
                 }}
+                title="Durable Postgres step checkpoints saved for crash recovery, plus total LLM tokens consumed."
               >
                 {summary.checkpointsCompleted} ckpts · {summary.totalTokens} tok
               </span>
@@ -127,6 +161,7 @@ export function PipelineStageBar({
               borderColor: 'var(--border-subtle)',
               color: 'var(--ink-secondary)',
             }}
+            title="Show or hide raw Server-Sent Events streamed live during this run."
           >
             <span>SSE ({sseEvents.length})</span>
             {showSseLog ? (
@@ -153,7 +188,8 @@ export function PipelineStageBar({
           return (
             <li
               key={stage.key}
-              className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium"
+              title={stage.description}
+              className="flex cursor-help items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium"
               style={{
                 backgroundColor: isCurrent
                   ? 'var(--accent-soft)'

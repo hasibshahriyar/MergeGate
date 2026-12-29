@@ -1,12 +1,13 @@
 'use client';
 
-import { Mic, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { HelpCircle, Mic, Moon, ShieldCheck, Sun } from 'lucide-react';
 import type { HealthResponse } from '@/lib/types';
 
 interface ConsoleHeaderProps {
   health: HealthResponse | null;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
+  onOpenGuide: () => void;
   onOpenVoice: () => void;
   voiceDisabled: boolean;
 }
@@ -15,6 +16,7 @@ export function ConsoleHeader({
   health,
   theme,
   onToggleTheme,
+  onOpenGuide,
   onOpenVoice,
   voiceDisabled,
 }: ConsoleHeaderProps) {
@@ -64,12 +66,13 @@ export function ConsoleHeader({
 
         <div className="hidden shrink-0 items-center gap-2 2xl:flex">
           <span
-            className="whitespace-nowrap rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="cursor-help whitespace-nowrap rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums"
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderColor: 'var(--border-subtle)',
               color: 'var(--ink-secondary)',
             }}
+            title="Measured on MergeGate's 36-PR CI benchmark suite (B1–B6): 20 seeded bugs, 10 clean PRs, and 6 prompt-injection attacks."
           >
             36-PR CI Gate · 100% Citations · 0% Noise
           </span>
@@ -85,7 +88,10 @@ export function ConsoleHeader({
             }}
             aria-label="System component readiness"
           >
-            <span className="flex items-center gap-1.5">
+            <span
+              className="flex cursor-help items-center gap-1.5"
+              title="Neon PostgreSQL: persists review runs, step checkpoints, findings, and OpenTelemetry spans across serverless instances."
+            >
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: postgresOk ? 'var(--ok)' : 'var(--warn)' }}
@@ -93,7 +99,10 @@ export function ConsoleHeader({
               PG
             </span>
             <span style={{ color: 'var(--border-strong)' }}>|</span>
-            <span className="flex items-center gap-1.5">
+            <span
+              className="flex cursor-help items-center gap-1.5"
+              title="Upstash Redis: provides atomic Lua fencing locks and sliding-window rate limits across concurrent workers."
+            >
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
@@ -103,7 +112,14 @@ export function ConsoleHeader({
               {health?.components.redis === 'ok' ? 'Redis' : 'Local Lock'}
             </span>
             <span style={{ color: 'var(--border-strong)' }}>|</span>
-            <span className="flex items-center gap-1.5">
+            <span
+              className="flex cursor-help items-center gap-1.5"
+              title={
+                cacheRouteLive
+                  ? 'Live CacheRoute AI Gateway: L1 exact + L2 semantic cache for MergeGate LLM reasoning.'
+                  : 'Deterministic sandbox fallback: runs all 6 PR scenarios reliably without external API keys.'
+              }
+            >
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: cacheRouteLive ? 'var(--ok)' : 'var(--accent)' }}
@@ -111,6 +127,21 @@ export function ConsoleHeader({
               {cacheRouteLive ? 'CacheRoute' : 'CR Sandbox'}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 focus:outline-none focus:ring-2"
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--ink-primary)',
+            }}
+            title="Open 10-second architecture overview and jargon guide"
+          >
+            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>How It Works</span>
+          </button>
 
           <button
             type="button"

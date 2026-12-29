@@ -45,12 +45,31 @@ export interface VerificationReceipt {
   verifiedAt: string;
 }
 
+export interface ApiInjectionFlag {
+  ruleId: string;
+  severity: string;
+  source: string;
+  snippet: string;
+}
+
+export interface ApiPrInput {
+  repoFullName: string | null;
+  prTitle: string;
+  prBody: string | null;
+  bugClass: string | null;
+  summary: string | null;
+  rawDiff: string | null;
+  ciLogs: string | null;
+  injectionFlags: ApiInjectionFlag[];
+}
+
 export interface ApiVerifiedFinding {
   id?: string;
   runId: string;
   severity: FindingSeverity;
   category: string;
   title: string;
+  explanation?: string | null;
   filePath: string;
   startLine: number;
   endLine: number;
@@ -74,6 +93,7 @@ export interface ApiRunDetail {
     createdAt: string;
     updatedAt: string;
   };
+  prInput?: ApiPrInput;
   findings: ApiVerifiedFinding[];
   stagedPatch: string | null;
   patchSha256: string | null;

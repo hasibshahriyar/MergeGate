@@ -31,7 +31,17 @@ function getSeverityBadge(severity: ApiVerifiedFinding['severity']) {
   };
 }
 
-function ReceiptPill({ label, ok, neutral }: { label: string; ok: boolean; neutral?: boolean }) {
+function ReceiptPill({
+  label,
+  ok,
+  neutral,
+  tooltip,
+}: {
+  label: string;
+  ok: boolean;
+  neutral?: boolean;
+  tooltip: string;
+}) {
   const color = neutral ? 'var(--ink-muted)' : ok ? 'var(--ok)' : 'var(--danger)';
   const bg = neutral ? 'var(--bg-subtle)' : ok ? 'var(--ok-soft)' : 'var(--danger-soft)';
   const border = neutral
@@ -42,7 +52,8 @@ function ReceiptPill({ label, ok, neutral }: { label: string; ok: boolean; neutr
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px]"
+      title={tooltip}
+      className="inline-flex cursor-help items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px]"
       style={{ backgroundColor: bg, borderColor: border, color }}
     >
       {neutral ? null : ok ? (
@@ -208,6 +219,11 @@ export function FindingsPanel({ runDetail, loading, onInspectPatch }: FindingsPa
                 </div>
 
                 <h3 className="text-sm font-semibold leading-snug">{finding.title}</h3>
+                {finding.explanation ? (
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                    {finding.explanation}
+                  </p>
+                ) : null}
 
                 <div
                   className="flex flex-wrap items-center gap-1.5 border-t pt-3"
@@ -219,14 +235,31 @@ export function FindingsPanel({ runDetail, loading, onInspectPatch }: FindingsPa
                   >
                     5-Gate Receipt
                   </span>
-                  <ReceiptPill label="SHA Pin" ok={r.shaVerified} />
-                  <ReceiptPill label="File Exists" ok={r.fileExists} />
-                  <ReceiptPill label="Line Bounds" ok={r.lineInRange} />
-                  <ReceiptPill label="Hunk/Stack Overlap" ok={r.hunkOverlap} />
+                  <ReceiptPill
+                    label="SHA Pin"
+                    ok={r.shaVerified}
+                    tooltip="Finding references the exact commit SHA of the PR being reviewed."
+                  />
+                  <ReceiptPill
+                    label="File Exists"
+                    ok={r.fileExists}
+                    tooltip="Cited file path exists in the pinned repository snapshot read via MCP."
+                  />
+                  <ReceiptPill
+                    label="Line Bounds"
+                    ok={r.lineInRange}
+                    tooltip="Cited start and end line numbers fall within the actual file length."
+                  />
+                  <ReceiptPill
+                    label="Hunk/Stack Overlap"
+                    ok={r.hunkOverlap}
+                    tooltip="Cited lines overlap either a changed PR diff hunk or a parsed CI failure stack frame."
+                  />
                   <ReceiptPill
                     label={`Patch Dry-Run: ${r.patchDryRun}`}
                     ok={r.patchDryRun === 'PASSED'}
                     neutral={r.patchDryRun === 'NONE'}
+                    tooltip="Unified-diff fix patch was dry-run applied against the real file snapshot to ensure it applies cleanly."
                   />
                 </div>
               </article>

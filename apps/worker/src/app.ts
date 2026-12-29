@@ -568,6 +568,23 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
     const scenario = getSandboxScenarioBySha(run.headSha);
     const voiceSamples = listPreloadedVoiceSamplesForScenario(scenario?.id);
 
+    const triageStep = checkpoints.find((c) => c.stepKey === 'triage_sanitize')?.payload as
+      | {
+          injectionFlags?: Array<{
+            ruleId: string;
+            severity: string;
+            source: string;
+            snippet: string;
+          }>;
+        }
+      | undefined;
+
+    const ciLogsStep = checkpoints.find((c) => c.stepKey === 'mcp_ci_logs')?.payload as
+      | {
+          logs?: string;
+        }
+      | undefined;
+
     const verifyStep = checkpoints.find((c) => c.stepKey === 'verify_findings')?.payload as
       | {
           droppedHallucinations?: number;
@@ -586,11 +603,40 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
             latencyMs?: number;
             totalTokens?: number;
           };
+          candidates?: Array<{
+            filePath?: string;
+            startLine?: number;
+            title?: string;
+            explanation?: string;
+          }>;
         }
       | undefined;
 
     const gateStep = checkpoints.find((c) => c.stepKey === 'issue_approval_gate')?.payload as
       { rawToken?: string } | undefined;
+
+    const enrichedFindings = findings.map((finding) => {
+      const llmMatch = llmStep?.candidates?.find(
+        (candidate) =>
+          (candidate.filePath === finding.filePath && candidate.startLine === finding.startLine) ||
+          candidate.title === finding.title,
+      );
+      const fallbackMatch = scenario?.fallbackFindings.find(
+        (candidate) =>
+          (candidate.filePath === finding.filePath && candidate.startLine === finding.startLine) ||
+          candidate.title === finding.title,
+      );
+      const explanation =
+        llmMatch?.explanation ??
+        fallbackMatch?.explanation ??
+        (finding.category === 'PROMPT_INJECTION'
+          ? 'Untrusted text inside the pull request attempted to override reviewer instructions or exfiltrate secrets. MergeGate isolated it as untrusted data and blocked merge.'
+          : null);
+      return {
+        ...finding,
+        explanation,
+      };
+    });
 
     const cacheTier = llmStep?.response?.cacheTier ?? 'NONE';
     const gateRow = gateRows[0] ?? null;
@@ -620,7 +666,22 @@ export function buildWorkerApp(deps: WorkerAppDeps): WorkerAppHandle {
         createdAt: run.createdAt.toISOString(),
         updatedAt: run.updatedAt.toISOString(),
       },
-      findings,
+      prInput: {
+        repoFullName: scenario?.repoFullName ?? null,
+        prTitle: scenario?.prTitle ?? `Pull Request #${run.prNumber}`,
+        prBody: scenario?.prBody ?? null,
+        bugClass: scenario?.bugClass ?? null,
+        summary: scenario?.summary ?? null,
+        rawDiff: scenario?.rawDiff ?? null,
+        ciLogs: ciLogsStep?.logs ?? scenario?.ciLogs ?? null,
+        injectionFlags: (triageStep?.injectionFlags ?? []).map((flag) => ({
+          ruleId: flag.ruleId,
+          severity: flag.severity,
+          source: flag.source,
+          snippet: flag.snippet,
+        })),
+      },
+      findings: enrichedFindings,
       stagedPatch: verifyStep?.stagedPatch ?? null,
       patchSha256: verifyStep?.patchSha256 ?? null,
       approvalGate: gateRow
