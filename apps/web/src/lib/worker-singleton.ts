@@ -48,6 +48,43 @@ function isRealSecret(value: string | undefined): value is string {
   return !trimmed.startsWith('replace_with_');
 }
 
+function normalizePostgresUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.searchParams.get('sslmode') === 'require' &&
+      !parsed.searchParams.has('uselibpqcompat')
+    ) {
+      parsed.searchParams.set('sslmode', 'verify-full');
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+async function ensureSchemaInitialized(pool: pg.Pool): Promise<void> {
+  const check = await pool.query<{ exists: string | null }>(
+    "SELECT to_regclass('public.voice_turns') AS exists",
+  );
+  if (check.rows[0]?.exists) {
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(74291084)');
+    await client.query(INITIAL_MIGRATION_SQL);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
   const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET || 'dev-webhook-secret-change-me';
   const approvalSecret =
@@ -63,7 +100,7 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
   const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (isRealSecret(databaseUrl)) {
     const pool = new pg.Pool({
-      connectionString: databaseUrl,
+      connectionString: normalizePostgresUrl(databaseUrl),
       max: 5,
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
@@ -71,7 +108,7 @@ async function createRuntimeSingleton(): Promise<MergeGateRuntimeSingleton> {
     pool.on('error', (err) => {
       console.error('[mergegate] pg pool idle client error:', err.message);
     });
-    await pool.query(INITIAL_MIGRATION_SQL);
+    await ensureSchemaInitialized(pool);
     db = drizzlePg(pool, { schema }) as unknown as MergeGateDb;
     pingPostgres = async () => {
       try {
